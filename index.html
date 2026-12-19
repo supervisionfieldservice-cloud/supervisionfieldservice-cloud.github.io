@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<title>Reporte de poste dañado</title>
+<title>Reporte de daños en la red</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -29,6 +29,10 @@
   .foto input{display:none}
   .foto .x{position:absolute;top:5px;right:5px;z-index:2;background:rgba(0,0,0,.65);color:#fff;border:none;border-radius:50%;width:28px;height:28px;font-size:15px;display:none}
   .foto.tiene .x{display:block}
+  .tipo{display:grid;gap:10px}
+  .tipo button{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#fff;border:2px solid var(--line);border-radius:14px;padding:14px;font-size:17px;font-weight:600;color:var(--txt)}
+  .tipo button .sw{width:22px;height:22px;border-radius:50%;flex:none}
+  .tipo button.on{border-color:var(--azul);background:var(--azul2)}
   .energia{display:grid;gap:10px}
   .energia button{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#fff;border:2px solid var(--line);border-radius:14px;padding:14px;font-size:17px;font-weight:600;color:var(--txt)}
   .energia button .ic{font-size:26px}
@@ -47,22 +51,31 @@
 </head>
 <body>
 <div class="top">
-  <h1>Reporte de poste dañado</h1>
-  <p>Marcá dónde está el poste, sacale fotos y envialo.</p>
+  <h1>Reporte de daños en la red</h1>
+  <p>Contanos qué encontraste, marcá el lugar, sacale fotos y envialo.</p>
 </div>
 
 <main>
   <div id="form">
     <div class="card">
-      <h2><span class="n">1</span>¿Dónde está el poste?</h2>
-      <p class="sub">Tocá el mapa en el lugar del poste o arrastrá el pin rojo. Podés acercar con dos dedos.</p>
+      <h2><span class="n">1</span>¿Qué encontraste?</h2>
+      <div class="tipo" id="tipo">
+        <button type="button" data-v="Poste caído"><span class="sw" style="background:#f97316"></span>Poste caído</button>
+        <button type="button" data-v="Caja NAP caída"><span class="sw" style="background:#a855f7"></span>Caja NAP caída</button>
+        <button type="button" data-v="Fibra suelta"><span class="sw" style="background:#0ea5e9"></span>Fibra suelta</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2><span class="n">2</span>¿Dónde está?</h2>
+      <p class="sub">Tocá el mapa en el lugar exacto o arrastrá el pin rojo. Podés acercar con dos dedos.</p>
       <div id="mapa"></div>
       <div id="estadoMapa" class="estadoMapa"><span class="spin"></span>&nbsp; Buscando tu ubicación…</div>
       <button class="btn2" type="button" onclick="usarGPS()">📍 Usar mi ubicación actual</button>
     </div>
 
     <div class="card">
-      <h2><span class="n">2</span>Fotos del poste</h2>
+      <h2><span class="n">3</span>Fotos</h2>
       <p class="sub">Al menos una foto. Podés agregar hasta tres.</p>
       <div class="fotos">
         <label class="foto" id="f0" for="in0"><button type="button" class="x" onclick="quitarFoto(event,0)">✕</button><span class="ic">📷</span><span>Foto 1<br><b style="color:var(--rojo)">obligatoria</b></span><input id="in0" type="file" accept="image/*" onchange="cargarFoto(this,0)"></label>
@@ -72,7 +85,7 @@
     </div>
 
     <div class="card">
-      <h2><span class="n">3</span>¿Hay energía eléctrica?</h2>
+      <h2><span class="n">4</span>¿Hay energía eléctrica?</h2>
       <div class="energia" id="energia">
         <button type="button" data-v="Con energía eléctrica"><span class="ic">💡</span>Con energía eléctrica</button>
         <button type="button" data-v="Sin energía eléctrica"><span class="ic">🔌</span>Sin energía eléctrica</button>
@@ -86,8 +99,8 @@
   <div id="listo" class="card">
     <div class="check">✓</div>
     <h2>¡Reporte registrado!</h2>
-    <div style="color:var(--mut)">Gracias por avisarnos. Recibimos la ubicación y las fotos del poste.</div>
-    <button class="btn2" type="button" onclick="location.reload()">Reportar otro poste</button>
+    <div style="color:var(--mut)">Gracias por avisarnos. Recibimos la ubicación y las fotos.</div>
+    <button class="btn2" type="button" onclick="location.reload()">Reportar otro daño</button>
   </div>
 </main>
 
@@ -98,6 +111,7 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbx9USSrZvPu6vcw10SPN6Mq
 const $ = id => document.getElementById(id);
 let punto = null;            // { lat, lng, origen: 'GPS' | 'Mapa', precision }
 let energia = '';
+let tipo = '';
 const fotos = [null, null, null];
 let enviando = false;
 
@@ -127,20 +141,20 @@ function ponerPin(latlng, origen, precision){
 function textoPunto(){
   if (!punto) return;
   estadoMapa(punto.origen === 'GPS'
-    ? '✅ Ubicación tomada por GPS (±' + punto.precision + ' m). Si el poste está en otro lugar, tocá el mapa o arrastrá el pin.'
-    : '✅ Poste marcado en el mapa. Podés moverlo si hace falta.', 'ok');
+    ? '✅ Ubicación tomada por GPS (±' + punto.precision + ' m). Si el daño está en otro lugar, tocá el mapa o arrastrá el pin.'
+    : '✅ Lugar marcado en el mapa. Podés moverlo si hace falta.', 'ok');
 }
 mapa.on('click', e => ponerPin(e.latlng, 'Mapa'));
 
 function usarGPS(){
-  if (!navigator.geolocation){ estadoMapa('Tu navegador no da la ubicación. Tocá el mapa donde está el poste.', 'warn'); return; }
+  if (!navigator.geolocation){ estadoMapa('Tu navegador no da la ubicación. Tocá el mapa en el lugar del daño.', 'warn'); return; }
   estadoMapa('<span class="spin"></span>&nbsp; Buscando tu ubicación…');
   navigator.geolocation.getCurrentPosition(p => {
     const ll = L.latLng(p.coords.latitude, p.coords.longitude);
     mapa.setView(ll, 18);
     ponerPin(ll, 'GPS', Math.round(p.coords.accuracy));
   }, () => {
-    estadoMapa(punto ? '✅ Poste marcado en el mapa.' : '👆 No pudimos usar tu ubicación. Tocá el mapa en el lugar donde está el poste.', punto ? 'ok' : 'warn');
+    estadoMapa(punto ? '✅ Lugar marcado en el mapa.' : '👆 No pudimos usar tu ubicación. Tocá el mapa en el lugar del daño.', punto ? 'ok' : 'warn');
   }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
 }
 
@@ -175,6 +189,12 @@ function quitarFoto(ev, i){
   if (img) img.remove(); caja.classList.remove('tiene');
 }
 
+/* ======== Tipo de evento ======== */
+Array.prototype.forEach.call($('tipo').children, b => b.onclick = () => {
+  tipo = b.dataset.v;
+  Array.prototype.forEach.call($('tipo').children, x => x.classList.toggle('on', x === b));
+});
+
 /* ======== Energía ======== */
 Array.prototype.forEach.call($('energia').children, b => b.onclick = () => {
   energia = b.dataset.v;
@@ -188,7 +208,8 @@ function enviar(){
   if (enviando) return;
   const lista = fotos.filter(Boolean);
   const faltan = [];
-  if (!punto) faltan.push('Marcá en el mapa dónde está el poste.');
+  if (!tipo) faltan.push('Elegí qué encontraste.');
+  if (!punto) faltan.push('Marcá en el mapa dónde está.');
   if (!lista.length) faltan.push('Agregá al menos una foto.');
   if (!energia) faltan.push('Indicá si hay energía eléctrica.');
   if (faltan.length){ mostrarError(faltan.join(' ')); return; }
@@ -197,7 +218,7 @@ function enviar(){
   $('enviar').innerHTML = '<span class="spin"></span>&nbsp; Enviando… puede tardar unos segundos';
   fetch(API_URL, {
     method: 'POST',
-    body: JSON.stringify({ lat: punto.lat, lng: punto.lng, origen: punto.origen, precision: punto.precision || 0, energia: energia, fotos: lista })
+    body: JSON.stringify({ lat: punto.lat, lng: punto.lng, origen: punto.origen, precision: punto.precision || 0, tipo: tipo, energia: energia, fotos: lista })
   }).then(r => r.json()).then(res => {
     if (!res || !res.ok) throw new Error((res && res.error) || 'No se pudo registrar el reporte.');
     $('form').style.display = 'none'; $('listo').style.display = 'block'; window.scrollTo(0, 0);
