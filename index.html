@@ -33,6 +33,9 @@
   .tipo button{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#fff;border:2px solid var(--line);border-radius:14px;padding:14px;font-size:17px;font-weight:600;color:var(--txt)}
   .tipo button .sw{width:22px;height:22px;border-radius:50%;flex:none}
   .tipo button.on{border-color:var(--azul);background:var(--azul2)}
+  .tipo button .ck{margin-left:auto;width:26px;height:26px;border-radius:7px;border:2px solid #c7cbd3;display:flex;align-items:center;justify-content:center;font-size:17px;color:#fff;flex:none}
+  .tipo button.on .ck{background:var(--azul);border-color:var(--azul)}
+  .tipo button.on .ck::after{content:'✓'}
   .energia{display:grid;gap:10px}
   .energia button{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#fff;border:2px solid var(--line);border-radius:14px;padding:14px;font-size:17px;font-weight:600;color:var(--txt)}
   .energia button .ic{font-size:26px}
@@ -59,10 +62,11 @@
   <div id="form">
     <div class="card">
       <h2><span class="n">1</span>¿Qué encontraste?</h2>
+      <p class="sub">Podés marcar más de una opción.</p>
       <div class="tipo" id="tipo">
-        <button type="button" data-v="Poste caído"><span class="sw" style="background:#f97316"></span>Poste caído</button>
-        <button type="button" data-v="Caja NAP caída"><span class="sw" style="background:#a855f7"></span>Caja NAP caída</button>
-        <button type="button" data-v="Fibra suelta"><span class="sw" style="background:#0ea5e9"></span>Fibra suelta</button>
+        <button type="button" data-v="Poste caído"><span class="sw" style="background:#f97316"></span>Poste caído<span class="ck"></span></button>
+        <button type="button" data-v="Caja NAP caída"><span class="sw" style="background:#a855f7"></span>Caja NAP caída<span class="ck"></span></button>
+        <button type="button" data-v="Fibra suelta"><span class="sw" style="background:#0ea5e9"></span>Fibra suelta<span class="ck"></span></button>
       </div>
     </div>
 
@@ -111,7 +115,7 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbx9USSrZvPu6vcw10SPN6Mq
 const $ = id => document.getElementById(id);
 let punto = null;            // { lat, lng, origen: 'GPS' | 'Mapa', precision }
 let energia = '';
-let tipo = '';
+let tipos = [];
 const fotos = [null, null, null];
 let enviando = false;
 
@@ -191,8 +195,8 @@ function quitarFoto(ev, i){
 
 /* ======== Tipo de evento ======== */
 Array.prototype.forEach.call($('tipo').children, b => b.onclick = () => {
-  tipo = b.dataset.v;
-  Array.prototype.forEach.call($('tipo').children, x => x.classList.toggle('on', x === b));
+  b.classList.toggle('on');
+  tipos = Array.prototype.filter.call($('tipo').children, x => x.classList.contains('on')).map(x => x.dataset.v);
 });
 
 /* ======== Energía ======== */
@@ -208,7 +212,7 @@ function enviar(){
   if (enviando) return;
   const lista = fotos.filter(Boolean);
   const faltan = [];
-  if (!tipo) faltan.push('Elegí qué encontraste.');
+  if (!tipos.length) faltan.push('Elegí qué encontraste.');
   if (!punto) faltan.push('Marcá en el mapa dónde está.');
   if (!lista.length) faltan.push('Agregá al menos una foto.');
   if (!energia) faltan.push('Indicá si hay energía eléctrica.');
@@ -218,7 +222,7 @@ function enviar(){
   $('enviar').innerHTML = '<span class="spin"></span>&nbsp; Enviando… puede tardar unos segundos';
   fetch(API_URL, {
     method: 'POST',
-    body: JSON.stringify({ lat: punto.lat, lng: punto.lng, origen: punto.origen, precision: punto.precision || 0, tipo: tipo, energia: energia, fotos: lista })
+    body: JSON.stringify({ lat: punto.lat, lng: punto.lng, origen: punto.origen, precision: punto.precision || 0, tipos: tipos, energia: energia, fotos: lista })
   }).then(r => r.json()).then(res => {
     if (!res || !res.ok) throw new Error((res && res.error) || 'No se pudo registrar el reporte.');
     $('form').style.display = 'none'; $('listo').style.display = 'block'; window.scrollTo(0, 0);
